@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101d30">
-<title>TruckProfit 4.0.2</title>
+<title>TruckProfit 4.0.3</title>
 <script data-goatcounter="https://truckprofit.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <style>
 :root{--navy:#101d30;--blue:#2878c7;--red:#d84b4b;--green:#16865b;--ink:#172438;--muted:#64748b;--line:#d9e1eb;--panel:rgba(255,255,255,.94)}
@@ -20,7 +20,7 @@ main{max-width:1250px;margin:22px auto;padding:0 14px 40px}.panel{background:var
 </style>
 </head>
 <body>
-<header><div class="brand">TRUCK<span>PROFIT</span></div><div class="tagline">Know your numbers. Negotiate with confidence. Protect your profit.</div><div class="version">PROFESSIONAL LOAD ANALYSIS · VERSION 4.0.2</div></header>
+<header><div class="brand">TRUCK<span>PROFIT</span></div><div class="tagline">Know your numbers. Negotiate with confidence. Protect your profit.</div><div class="version">PROFESSIONAL LOAD ANALYSIS · VERSION 4.0.3</div></header>
 <main>
 <section class="panel">
 <h2>01 · Truck cost profile</h2><p class="section-note">Save different operating costs for each truck or business setup.</p>
@@ -61,8 +61,8 @@ main{max-width:1250px;margin:22px auto;padding:0 14px 40px}.panel{background:var
 <div class="result-grid"><div class="metric"><div class="label">COMPLETE SAVED LOADS</div><div class="value" id="savedCount">0</div></div><div class="metric"><div class="label">BEST NET PROFIT</div><div class="value" id="bestProfit">$0.00</div></div><div class="metric"><div class="label">BEST PROFIT / MILE</div><div class="value" id="bestPerMile">$0.00</div></div><div class="metric"><div class="label">AVERAGE PROFIT</div><div class="value" id="averageProfit">$0.00</div></div></div>
 <div class="actions no-print"><button class="btn dark" id="exportBtn">EXPORT CSV</button><button class="btn light" id="refreshSavedBtn">REFRESH</button></div>
 <div class="table-wrap" style="margin-top:15px"><table><thead><tr><th>Load</th><th>Payment</th><th>Miles</th><th>Expenses</th><th>Net profit</th><th>Profit / mile</th><th>Status</th><th>Actions</th></tr></thead><tbody id="savedTable"></tbody></table></div><div id="emptySaved" class="empty">No saved loads yet. Calculate a load and save it to start comparing.</div><div id="legacyNotice" class="notice" style="margin-top:12px"></div></section>
-<section class="panel"><h2>06 · Help improve TruckProfit</h2><p class="notice">Your feedback helps us improve the calculator and build tools that truckers actually need.</p><div class="actions no-print"><button class="btn primary" id="feedbackBtn">SEND FEEDBACK</button></div></section>
-</main><footer>TruckProfit 4.0.2 · Independent load-planning tool · Always verify actual operating costs before accepting a load.</footer>
+<section class="panel" id="comparisonPanel"><h2>06 · Saved load comparison</h2><p class="section-note">Select up to three saved loads to compare their operating results side by side.</p><div id="comparePicker" class="grid"></div><div class="actions no-print"><button class="btn primary" id="compareBtn">COMPARE SELECTED LOADS</button><button class="btn light" id="clearCompareBtn">CLEAR SELECTION</button></div><div id="comparisonOutput" class="table-wrap" style="margin-top:14px"><div class="empty">Choose two or three complete saved loads, then compare them.</div></div></section><section class="panel"><h2>07 · Help improve TruckProfit</h2><p class="notice">Your feedback helps us improve the calculator and build tools that truckers actually need.</p><div class="actions no-print"><button class="btn primary" id="feedbackBtn">SEND FEEDBACK</button></div></section>
+</main><footer>TruckProfit 4.0.3 · Independent load-planning tool · Always verify actual operating costs before accepting a load.</footer>
 <script>
 "use strict";
 const $=id=>document.getElementById(id),money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(Number.isFinite(Number(n))?Number(n):0),number=n=>new Intl.NumberFormat("en-US").format(Number(n)||0),read=id=>Number($(id).value);
@@ -107,7 +107,7 @@ function refreshSavedLoads(){
  $("legacyNotice").textContent=legacy?legacy+" older or incomplete record(s) are preserved but excluded from performance statistics.":"";
  $("savedTable").innerHTML=loads.map(l=>{const ok=isCompleteLoad(l),name=escapeHTML(l.loadName||l.broker||"Unnamed load"),payment=Number.isFinite(Number(l.payment))?money(l.payment):"—",miles=Number.isFinite(Number(l.miles))?number(l.miles):"—",expenses=Number.isFinite(Number(l.expenses))?money(l.expenses):"—",net=ok?money(l.net):"—",pm=ok?money(l.perMile):"—",status=ok?'<span class="status-complete">Complete</span>':'<span class="status-legacy">Older record</span>';
  return `<tr><td>${name}<br><small>${safeDate(l.date)}</small></td><td>${payment}</td><td>${miles}</td><td>${expenses}</td><td>${net}</td><td>${pm}</td><td>${status}</td><td><div class="table-actions">${ok?`<button class="btn primary" data-load="${escapeHTML(l.id||"")}">Load</button>`:""}<button class="btn red" data-delete="${escapeHTML(l.id||"")}">Delete</button></div></td></tr>`}).join("");
- $("emptySaved").classList.toggle("hidden",loads.length>0)
+ $("emptySaved").classList.toggle("hidden",loads.length>0);if($("comparePicker"))renderComparePicker()
 }
 function deleteSavedLoad(id){if(!confirm("Delete this saved load?"))return;writeStore(LOAD_KEY,getLoads().filter(l=>String(l.id)!==String(id)));refreshSavedLoads()}
 function exportCSV(){
@@ -118,9 +118,47 @@ function exportCSV(){
 }
 async function copyBrokerMessage(){const msg=$("brokerMessage").value;try{await navigator.clipboard.writeText(msg);alert("Negotiation message copied.")}catch(e){$("brokerMessage").select();const ok=document.execCommand("copy");alert(ok?"Message copied.":"Please select and copy the message manually.")}}
 function sendFeedback(){const subject=encodeURIComponent("TruckProfit feedback"),body=encodeURIComponent("Hello TruckProfit team,\n\nI would like to share the following feedback:\n\n");window.location.href="mailto:?subject="+subject+"&body="+body}
+
+function renderComparePicker(){
+ const complete=getLoads().filter(isCompleteLoad);
+ $("comparePicker").innerHTML=complete.length?complete.map((l,i)=>{
+  const label=escapeHTML(l.loadName||l.broker||("Unnamed load "+(i+1)))+" · "+money(l.net)+" net · "+number(l.miles)+" mi";
+  return '<label class="field" style="display:flex;gap:8px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:8px;background:#f8fafc"><input type="checkbox" class="compare-choice" value="'+escapeHTML(l.id||"")+'" style="width:auto;margin-top:2px"><span>'+label+'</span></label>';
+ }).join(""):'<div class="empty">Save at least two complete loads to use comparison.</div>';
+ $("compareBtn").disabled=complete.length<2;
+}
+function compareSavedLoads(){
+ const ids=Array.from(document.querySelectorAll(".compare-choice:checked")).map(x=>x.value);
+ if(ids.length<2||ids.length>3){alert("Select two or three saved loads.");return}
+ const chosen=ids.map(id=>getLoads().find(l=>String(l.id)===String(id))).filter(Boolean);
+ if(chosen.length!==ids.length||chosen.some(l=>!isCompleteLoad(l))){alert("A selected load is no longer available. Refresh and try again.");return}
+ const best=chosen.reduce((a,b)=>Number(a.net)>Number(b.net)?a:b);
+ const rows=[
+  ["Net profit","net",money],
+  ["Profit per total mile","perMile",money],
+  ["Profit margin","margin",v=>Number(v).toFixed(2)+"%"],
+  ["Total expenses","expenses",money],
+  ["Total miles","miles",number],
+  ["Revenue per loaded mile","loadedRate",money],
+  ["Break-even loaded-mile rate","breakEven",money],
+  ["Recommended counteroffer","counterRate",money]
+ ];
+ let out='<table style="min-width:650px"><thead><tr><th>Measure</th>'+chosen.map((l,i)=>'<th>'+escapeHTML(l.loadName||l.broker||("Load "+(i+1)))+(String(l.id)===String(best.id)?'<br><span class="status-complete">Best net profit</span>':'')+'</th>').join("")+'</tr></thead><tbody>';
+ rows.forEach(([label,key,fmt])=>{
+  out+='<tr><th>'+label+'</th>'+chosen.map(l=>'<td>'+fmt(Number(l[key]??0))+'</td>').join("")+'</tr>';
+ });
+ out+='<tr><th>Decision</th>'+chosen.map(l=>'<td>'+escapeHTML(String(l.decision||"").toUpperCase())+'</td>').join("")+'</tr></tbody></table>';
+ out+='<p class="notice">Highest net profit: '+escapeHTML(best.loadName||best.broker||"Selected load")+' ('+money(best.net)+'). Consider route, timing, and actual costs too—not profit alone.</p>';
+ $("comparisonOutput").innerHTML=out;
+}
+function clearCompareSelection(){
+ document.querySelectorAll(".compare-choice").forEach(x=>x.checked=false);
+ $("comparisonOutput").innerHTML='<div class="empty">Choose two or three complete saved loads, then compare them.</div>';
+}
+
 function startApp(){
- refreshProfiles();refreshSavedLoads();
- $("calculateBtn").addEventListener("click",calculate);$("resetBtn").addEventListener("click",resetLoad);$("saveProfileBtn").addEventListener("click",saveProfile);$("loadProfileBtn").addEventListener("click",loadSelectedProfile);$("newProfileBtn").addEventListener("click",newProfile);$("deleteProfileBtn").addEventListener("click",deleteProfile);$("saveLoadBtn").addEventListener("click",saveCurrentLoad);$("printBtn").addEventListener("click",()=>window.print());$("copyMessageBtn").addEventListener("click",copyBrokerMessage);$("exportBtn").addEventListener("click",exportCSV);$("refreshSavedBtn").addEventListener("click",refreshSavedLoads);$("feedbackBtn").addEventListener("click",sendFeedback);
+ refreshProfiles();refreshSavedLoads();renderComparePicker();
+ $("calculateBtn").addEventListener("click",calculate);$("resetBtn").addEventListener("click",resetLoad);$("saveProfileBtn").addEventListener("click",saveProfile);$("loadProfileBtn").addEventListener("click",loadSelectedProfile);$("newProfileBtn").addEventListener("click",newProfile);$("deleteProfileBtn").addEventListener("click",deleteProfile);$("saveLoadBtn").addEventListener("click",saveCurrentLoad);$("printBtn").addEventListener("click",()=>window.print());$("copyMessageBtn").addEventListener("click",copyBrokerMessage);$("exportBtn").addEventListener("click",exportCSV);$("refreshSavedBtn").addEventListener("click",()=>{refreshSavedLoads();renderComparePicker()});$("compareBtn").addEventListener("click",compareSavedLoads);$("clearCompareBtn").addEventListener("click",clearCompareSelection);$("feedbackBtn").addEventListener("click",sendFeedback);
  $("savedTable").addEventListener("click",event=>{const load=event.target.closest("[data-load]");if(load){loadSavedLoad(load.dataset.load);return}const del=event.target.closest("[data-delete]");if(del)deleteSavedLoad(del.dataset.delete)});
  $("profileSelect").addEventListener("change",()=>{const id=$("profileSelect").value;if(id)currentProfileId=id})
 }
